@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>樂齡活腦 - 純圖片實物對對碰圖卡列印工具</title>
+  <style>
+    :root {
+      --primary-color: #2e7d32;
+      --bg-color: #f4f6f9;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Microsoft JhengHei", "PingFang TC", Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: #333;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* 控制與選取面板 */
+    .no-print-panel {
+      background: #ffffff;
+      padding: 20px 25px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      max-width: 980px;
+      width: 100%;
+      margin-bottom: 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      border-bottom: 2px solid #eee;
+      padding-bottom: 15px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    label {
+      font-size: 1.05rem;
+      font-weight: bold;
+    }
+
+    select {
+      font-size: 1rem;
+      padding: 6px 12px;
+      border: 2px solid #ccc;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      font-size: 0.95rem;
+      font-weight: bold;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      color: white;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn-action { background-color: #455a64; }
+    .btn-action:hover { background-color: #263238; }
+    .btn-print { background-color: #2e7d32; font-size: 1.05rem; }
+    .btn-print:hover { background-color: #1b5e20; }
+
+    .selection-status {
+      font-size: 0.95rem;
+      font-weight: bold;
+      color: #d32f2f;
+    }
+
+    /* 純圖片選擇畫廊 Grid */
+    .selector-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 12px;
+      max-height: 480px;
+      overflow-y: auto;
+      padding: 10px;
+      background: #fafafa;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+    }
+
+    .select-card {
+      position: relative;
+      border: 3px solid #ccc;
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: pointer;
+      background: #fff;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .select-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .select-card.selected {
+      border-color: #2e7d32;
+      box-shadow: 0 0 8px rgba(46, 125, 50, 0.5);
+    }
+
+    .select-card input[type="checkbox"] {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      width: 22px;
+      height: 22px;
+      accent-color: #2e7d32;
+      cursor: pointer;
+      z-index: 2;
+    }
+
+    /* 多頁列印預覽容器 */
+    .pages-container {
+      width: 100%;
+      max-width: 800px;
+      display: flex;
+      flex-direction: column;
+      gap: 30px;
+    }
+
+    .print-page {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      min-height: 275mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-sizing: border-box;
+    }
+
+    .print-header {
+      text-align: center;
+      margin-bottom: 12px;
+      border-bottom: 2px solid #333;
+      padding-bottom: 8px;
+    }
+
+    .print-header h1 {
+      font-size: 1.5rem;
+      color: #111;
+      margin-bottom: 4px;
+    }
+
+    .print-header p {
+      font-size: 0.9rem;
+      color: #555;
+    }
+
+    /* 3x3 九宮格排版 */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      width: 100%;
+      flex-grow: 1;
+      align-content: start;
+    }
+
+    /* 單張純圖片列印圖卡 (無文字) */
+    .card-item {
+      border: 2.5px dashed #333 !important;
+      border-radius: 8px;
+      padding: 4px;
+      background: #fff;
+      height: 72mm;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .card-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 4px;
+      display: block;
+    }
+
+    .footer-note {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: #666;
+      text-align: center;
+      border-top: 1px dashed #ccc;
+      padding-top: 6px;
+    }
+
+    /* 🖨️ A4 列印設定 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+
+      body {
+        background-color: #fff;
+        padding: 0;
+      }
+
+      .no-print-panel {
+        display: none !important;
+      }
+
+      .pages-container {
+        max-width: 100%;
+        gap: 0;
+      }
+
+      .print-page {
+        box-shadow: none;
+        padding: 0;
+        margin: 0;
+        height: 275mm;
+        page-break-after: always;
+        break-after: page;
+        justify-content: space-between;
+      }
+
+      .print-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      .card-grid {
+        gap: 6mm;
+      }
+
+      .card-item {
+        border: 2.5px dashed #000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        height: 72mm !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 控制面板 -->
+  <div class="no-print-panel">
+    <div class="panel-header">
+      <div class="control-group">
+        <label for="themeSelect">🎯 選擇主題類別：</label>
+        <select id="themeSelect">
+          <option value="fruit">🍎 1. 水果篇 (27種)</option>
+          <option value="transport">🚗 2. 交通工具篇 (27種)</option>
+          <option value="appliance">📺 3. 電器用品篇 (27種)</option>
+          <option value="flower">🌸 4. 花卉篇 (27種)</option>
+        </select>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn btn-action" id="selectAllBtn">✅ 全選 27 項</button>
+        <button class="btn btn-action" id="deselectAllBtn">⬜ 全不選</button>
+        <button class="btn btn-print" id="printBtn">🖨️ 列印學習單</button>
+      </div>
+    </div>
+
+    <div class="selection-status" id="selectionStatus">
+      已選取：0 項 (將產生 0 頁 A4 學習單)
+    </div>
+
+    <!-- 點選圖庫區域 (純圖片) -->
+    <div class="selector-grid" id="selectorGrid"></div>
+  </div>
+
+  <!-- 多頁列印區域 -->
+  <div class="pages-container" id="pagesContainer"></div>
+
+  <script>
+    // 4 大類別各 27 個對應的高畫質純實物圖片庫
+    const cardLibrary = {
+      fruit: [
+        { img: "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=500&auto=format&fit=crop" }, // Apple
+        { img: "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500&auto=format&fit=crop" }, // Banana
+        { img: "https://images.unsplash.com/photo-1550258987-190a2d41a8ba?w=500&auto=format&fit=crop" }, // Pineapple
+        { img: "https://images.unsplash.com/photo-1528821128474-27f963b072b7?w=500&auto=format&fit=crop" }, // Wax Apple
+        { img: "https://images.unsplash.com/photo-1536511135896-1b5e536c4b9d?w=500&auto=format&fit=crop" }, // Guava
+        { img: "https://images.unsplash.com/photo-1553279768-865429fa0078?w=500&auto=format&fit=crop" }, // Mango
+        { img: "https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=500&auto=format&fit=crop" }, // Watermelon
+        { img: "https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=500&auto=format&fit=crop" }, // Papaya
+        { img: "https://images.unsplash.com/photo-1537640538966-79f369143f8f?w=500&auto=format&fit=crop" }, // Grape
+        { img: "https://images.unsplash.com/photo-1611080626919-7cf5a9dbab5b?w=500&auto=format&fit=crop" }, // Tangerine
+        { img: "https://images.unsplash.com/photo-1534531141161-e41d133a8b50?w=500&auto=format&fit=crop" }, // Lemon
+        { img: "https://images.unsplash.com/photo-1528825871115-3581a5387919?w=500&auto=format&fit=crop" }, // Lychee
+        { img: "https://images.unsplash.com/photo-1595855759920-86582396756a?w=500&auto=format&fit=crop" }, // Longan
+        { img: "https://images.unsplash.com/photo-1601004890684-d8cbf643f5f2?w=500&auto=format&fit=crop" }, // Peach
+        { img: "https://images.unsplash.com/photo-1464965911861-746a04b4bca6?w=500&auto=format&fit=crop" }, // Strawberry
+        { img: "https://images.unsplash.com/photo-1589217157232-464b505b197f?w=500&auto=format&fit=crop" }, // Kiwi
+        { img: "https://images.unsplash.com/photo-1528825871115-3581a5387919?w=500&auto=format&fit=crop" }, // Cherry
+        { img: "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500&auto=format&fit=crop" }, // Cantaloupe
+        { img: "https://images.unsplash.com/photo-1601004890684-d8cbf643f5f2?w=500&auto=format&fit=crop" }, // Pomelo
+        { img: "https://images.unsplash.com/photo-1506806732259-39c2d0268443?w=500&auto=format&fit=crop" }, // Persimmon
+        { img: "https://images.unsplash.com/photo-1519996529931-28324d5a630e?w=500&auto=format&fit=crop" }, // Starfruit
+        { img: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=500&auto=format&fit=crop" }, // Sugar Apple
+        { img: "https://images.unsplash.com/photo-1521997888043-aa9c827744f8?w=500&auto=format&fit=crop" }, // Loquat
+        { img: "https://images.unsplash.com/photo-1574226516831-e1dff420e562?w=500&auto=format&fit=crop" }, // Mulberry
+        { img: "https://images.unsplash.com/photo-1591786918668-3e9a7e84aa36?w=500&auto=format&fit=crop" }, // Passion Fruit
+        { img: "https://images.unsplash.com/photo-1520072959219-c595dc870360?w=500&auto=format&fit=crop" }, // Dragon Fruit
+        { img: "https://images.unsplash.com/photo-1557800636-894a64c1696f?w=500&auto=format&fit=crop" }  // Orange
+      ],
+      transport: [
+        { img: "https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=500&auto=format&fit=crop" }, // Bicycle
+        { img: "https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=500&auto=format&fit=crop" }, // Scooter
+        { img: "https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=500&auto=format&fit=crop" }, // Car
+        { img: "https://images.unsplash.com/photo-1570125909232-eb263c188f7e?w=500&auto=format&fit=crop" }, // Bus
+        { img: "https://images.unsplash.com/photo-1508974239320-0a029497e820?w=500&auto=format&fit=crop" }, // Taxi
+        { img: "https://images.unsplash.com/photo-1474487548417-781cb71495f3?w=500&auto=format&fit=crop" }, // Train
+        { img: "https://images.unsplash.com/photo-1561361513-2d000a50f0dc?w=500&auto=format&fit=crop" }, // High Speed Rail
+        { img: "https://images.unsplash.com/photo-1519074069444-1ba4effc69b6?w=500&auto=format&fit=crop" }, // Metro
+        { img: "https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=500&auto=format&fit=crop" }, // Light Rail
+        { img: "https://images.unsplash.com/photo-1508873696983-2df515122519?w=500&auto=format&fit=crop" }, // Tour Bus
+        { img: "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=500&auto=format&fit=crop" }, // Delivery Van
+        { img: "https://images.unsplash.com/photo-1507679799987-c73779587ccf?w=500&auto=format&fit=crop" }, // Truck
+        { img: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&auto=format&fit=crop" }, // Ambulance
+        { img: "https://images.unsplash.com/photo-1559136555-9303baea8ebd?w=500&auto=format&fit=crop" }, // Fire Truck
+        { img: "https://images.unsplash.com/photo-1516962215378-7fa2e137ae93?w=500&auto=format&fit=crop" }, // Police Car
+        { img: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=500&auto=format&fit=crop" }, // Garbage Truck
+        { img: "https://images.unsplash.com/photo-1562911791-c7a97b729ec5?w=500&auto=format&fit=crop" }, // Mail Truck
+        { img: "https://images.unsplash.com/photo-1506015391300-4802dc74de2e?w=500&auto=format&fit=crop" }, // Airplane
+        { img: "https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=500&auto=format&fit=crop" }, // Helicopter
+        { img: "https://images.unsplash.com/photo-1532581140115-3e355d1ed1de?w=500&auto=format&fit=crop" }, // Hot Air Balloon
+        { img: "https://images.unsplash.com/photo-1520050206274-a1ae44613e6d?w=500&auto=format&fit=crop" }, // Ship
+        { img: "https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?w=500&auto=format&fit=crop" }, // Ferry
+        { img: "https://images.unsplash.com/photo-1511919884226-fd3cad34687c?w=500&auto=format&fit=crop" }, // Fishing Boat
+        { img: "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=500&auto=format&fit=crop" }, // Submarine
+        { img: "https://images.unsplash.com/photo-1519681393784-d120267933ba?w=500&auto=format&fit=crop" }, // Cable Car
+        { img: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=500&auto=format&fit=crop" }, // Tricycle
+        { img: "https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?w=500&auto=format&fit=crop" }  // Horse Carriage
+      ],
+      appliance: [
+        { img: "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=500&auto=format&fit=crop" }, // Electric Fan
+        { img: "https://images.unsplash.com/photo-1593305841991-05c297ba4575?w=500&auto=format&fit=crop" }, // Tatung Rice Cooker
+        { img: "https://images.unsplash.com/photo-1584438784894-089d6a62b8fa?w=500&auto=format&fit=crop" }, // Television
+        { img: "https://images.unsplash.com/photo-1550009158-9ebf69173e03?w=500&auto=format&fit=crop" }, // Hair Dryer
+        { img: "https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?w=500&auto=format&fit=crop" }, // Refrigerator
+        { img: "https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=500&auto=format&fit=crop" }, // Washing Machine
+        { img: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=500&auto=format&fit=crop" }, // Air Conditioner
+        { img: "https://images.unsplash.com/photo-1585338107529-13afc5f02586?w=500&auto=format&fit=crop" }, // Microwave Oven
+        { img: "https://images.unsplash.com/photo-1574269909862-7e4d70ac8088?w=500&auto=format&fit=crop" }, // Oven
+        { img: "https://images.unsplash.com/photo-1583947215259-38e31be8751f?w=500&auto=format&fit=crop" }, // Electric Thermo Pot
+        { img: "https://images.unsplash.com/photo-1585515320310-259814833e62?w=500&auto=format&fit=crop" }, // Water Dispenser
+        { img: "https://images.unsplash.com/photo-1517668808822-9ebb02f2a0e6?w=500&auto=format&fit=crop" }, // Vacuum Cleaner
+        { img: "https://images.unsplash.com/photo-1586208958839-06c17cacdf08?w=500&auto=format&fit=crop" }, // Dehumidifier
+        { img: "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=500&auto=format&fit=crop" }, // Air Purifier
+        { img: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&auto=format&fit=crop" }, // Induction Cooker
+        { img: "https://images.unsplash.com/photo-1544717297-fa95b6ee9643?w=500&auto=format&fit=crop" }, // Coffee Machine
+        { img: "https://images.unsplash.com/photo-1588854337236-6889d631faa8?w=500&auto=format&fit=crop" }, // Blender
+        { img: "https://images.unsplash.com/photo-1567401893414-76b7b1e5a7a5?w=500&auto=format&fit=crop" }, // Clothes Iron
+        { img: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=500&auto=format&fit=crop" }, // Radio
+        { img: "https://images.unsplash.com/photo-1512499617640-c74ae3a79d37?w=500&auto=format&fit=crop" }, // Audio Recorder
+        { img: "https://images.unsplash.com/photo-1588854337115-1c67d9247e4d?w=500&auto=format&fit=crop" }, // Electric Heater
+        { img: "https://images.unsplash.com/photo-1558002038-1055907df8d7?w=500&auto=format&fit=crop" }, // Mosquito Killer Lamp
+        { img: "https://images.unsplash.com/photo-1580828343064-fde4fc206bc6?w=500&auto=format&fit=crop" }, // Electric Shaver
+        { img: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=500&auto=format&fit=crop" }, // Desk Lamp
+        { img: "https://images.unsplash.com/photo-1574634534894-89d7576c8259?w=500&auto=format&fit=crop" }, // Electric Hot Pot
+        { img: "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=500&auto=format&fit=crop" }, // Air Fryer
+        { img: "https://images.unsplash.com/photo-1585338261394-4b958c89ce58?w=500&auto=format&fit=crop" }  // Dish Dryer
+      ],
+      flower: [
+        { img: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=500&auto=format&fit=crop" }, // Rose
+        { img: "https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=500&auto=format&fit=crop" }, // Chrysanthemum
+        { img: "https://images.unsplash.com/photo-1522383225653-ed111181a951?w=500&auto=format&fit=crop" }, // Carnation
+        { img: "https://images.unsplash.com/photo-1508610048659-a06b669e3321?w=500&auto=format&fit=crop" }, // Lily
+        { img: "https://images.unsplash.com/photo-1597848212624-a19eb35e2651?w=500&auto=format&fit=crop" }, // Orchid
+        { img: "https://images.unsplash.com/photo-1567684014761-b65e2e59b9eb?w=500&auto=format&fit=crop" }, // Sunflower
+        { img: "https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=500&auto=format&fit=crop" }, // Cherry Blossom
+        { img: "https://images.unsplash.com/photo-1561181286-d3fee7d55364?w=500&auto=format&fit=crop" }, // Plum Blossom
+        { img: "https://images.unsplash.com/photo-1533616688419-b7a585564566?w=500&auto=format&fit=crop" }, // Lotus
+        { img: "https://images.unsplash.com/photo-1465146344425-f00d5f5c8f07?w=500&auto=format&fit=crop" }, // Osmanthus
+        { img: "https://images.unsplash.com/photo-1507290439931-a861b5a38200?w=500&auto=format&fit=crop" }, // Jasmine
+        { img: "https://images.unsplash.com/photo-1526047932273-341f2a7631f9?w=500&auto=format&fit=crop" }, // Tuberose
+        { img: "https://images.unsplash.com/photo-1470058869958-2a77ade41c02?w=500&auto=format&fit=crop" }, // Azalea
+        { img: "https://images.unsplash.com/photo-1508784411316-02b8cd4d3a3a?w=500&auto=format&fit=crop" }, // Camellia
+        { img: "https://images.unsplash.com/photo-1519378058457-4c29a0a2efac?w=500&auto=format&fit=crop" }, // Hydrangea
+        { img: "https://images.unsplash.com/photo-1527061011665-3652c757a4d4?w=500&auto=format&fit=crop" }, // Tulip
+        { img: "https://images.unsplash.com/photo-1457089328109-e70e90714657?w=500&auto=format&fit=crop" }, // Peach Blossom
+        { img: "https://images.unsplash.com/photo-1502977249166-824b3a8a4d6d?w=500&auto=format&fit=crop" }, // Plum Flower
+        { img: "https://images.unsplash.com/photo-1501004318641-b39e6451bec6?w=500&auto=format&fit=crop" }, // Tung Blossom
+        { img: "https://images.unsplash.com/photo-1496857239036-1fb137683000?w=500&auto=format&fit=crop" }, // Kapok
+        { img: "https://images.unsplash.com/photo-1469259943454-aa100abb5b9a?w=500&auto=format&fit=crop" }, // Hibiscus
+        { img: "https://images.unsplash.com/photo-1523694576729-dc99e9c0f9b4?w=500&auto=format&fit=crop" }, // Cockscomb
+        { img: "https://images.unsplash.com/photo-1520763185298-1b434c919102?w=500&auto=format&fit=crop" }, // Morning Glory
+        { img: "https://images.unsplash.com/photo-1509587584298-0f3b3a3a1797?w=500&auto=format&fit=crop" }, // Daffodil
+        { img: "https://images.unsplash.com/photo-1464820754602-7b6d8789b888?w=500&auto=format&fit=crop" }, // Begonia
+        { img: "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?w=500&auto=format&fit=crop" }, // Globe Amaranth
+        { img: "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=500&auto=format&fit=crop" }  // Poinsettia
+      ]
+    };
+
+    // 各主題勾選狀態記錄 (預設勾選前 18 項)
+    const selectionState = {
+      fruit: new Set([...Array(18).keys()]),
+      transport: new Set([...Array(18).keys()]),
+      appliance: new Set([...Array(18).keys()]),
+      flower: new Set([...Array(18).keys()])
+    };
+
+    const themeSelect = document.getElementById('themeSelect');
+    const selectorGrid = document.getElementById('selectorGrid');
+    const pagesContainer = document.getElementById('pagesContainer');
+    const selectionStatus = document.getElementById('selectionStatus');
+    const selectAllBtn = document.getElementById('selectAllBtn');
+    const deselectAllBtn = document.getElementById('deselectAllBtn');
+    const printBtn = document.getElementById('printBtn');
+
+    const CARDS_PER_PAGE = 9;
+
+    function renderApp() {
+      const currentTheme = themeSelect.value;
+      const themeList = cardLibrary[currentTheme];
+      const selectedSet = selectionState[currentTheme];
+
+      // 渲染點選面板 (僅展示純圖片與勾選框)
+      selectorGrid.innerHTML = '';
+      themeList.forEach((item, idx) => {
+        const isChecked = selectedSet.has(idx);
+        const cardElem = document.createElement('div');
+        cardElem.className = `select-card ${isChecked ? 'selected' : ''}`;
+        
+        cardElem.innerHTML = `
+          <input type="checkbox" ${isChecked ? 'checked' : ''} data-index="${idx}">
+          <img src="${item.img}" alt="Item Image">
+        `;
+
+        cardElem.addEventListener('click', (e) => {
+          if (e.target.tagName !== 'INPUT') {
+            const checkbox = cardElem.querySelector('input');
+            checkbox.checked = !checkbox.checked;
+          }
+          toggleSelection(currentTheme, idx, cardElem.querySelector('input').checked);
+        });
+
+        selectorGrid.appendChild(cardElem);
+      });
+
+      updatePrintPages();
+    }
+
+    function toggleSelection(theme, index, isSelected) {
+      if (isSelected) {
+        selectionState[theme].add(index);
+      } else {
+        selectionState[theme].delete(index);
+      }
+      renderApp();
+    }
+
+    // 動態更新 A4 學習單預覽 (純圖片)
+    function updatePrintPages() {
+      const currentTheme = themeSelect.value;
+      const themeList = cardLibrary[currentTheme];
+      const selectedIndices = Array.from(selectionState[currentTheme]).sort((a, b) => a - b);
+      const selectedItems = selectedIndices.map(i => themeList[i]);
+
+      const totalCards = selectedItems.length;
+      const totalPages = Math.ceil(totalCards / CARDS_PER_PAGE);
+
+      selectionStatus.innerText = `目前已選擇：${totalCards} / 27 項 (將輸出 ${totalPages} 頁 A4 學習單)`;
+
+      pagesContainer.innerHTML = '';
+
+      if (totalCards === 0) {
+        pagesContainer.innerHTML = '<div style="text-align:center; padding: 40px; font-size: 1.1rem; color: #777;">⚠️ 請在上方選單勾選欲列印的圖片項目</div>';
+        return;
+      }
+
+      for (let p = 0; p < totalPages; p++) {
+        const pageCards = selectedItems.slice(p * CARDS_PER_PAGE, (p + 1) * CARDS_PER_PAGE);
+        const pageElem = document.createElement('div');
+        pageElem.className = 'print-page';
+
+        let gridHTML = '<div class="card-grid">';
+        pageCards.forEach(item => {
+          gridHTML += `
+            <div class="card-item">
+              <img src="${item.img}" class="card-img" alt="Card Image">
+            </div>`;
+        });
+        gridHTML += '</div>';
+
+        pageElem.innerHTML = `
+          <div class="print-header">
+            <h1>樂齡實物對對碰 - 純圖片實物圖卡 (第 ${p + 1} / ${totalPages} 頁)</h1>
+            <p>列印 <strong>2 份</strong> 即可剪下進行認知對對碰與分類遊戲！</p>
+          </div>
+          ${gridHTML}
+          <div class="footer-note">
+            樂齡實物記憶對對碰 © 2026 ｜ 設計者：呂旭華 ｜ 認知訓練與感官刺激專用
+          </div>
+        `;
+
+        pagesContainer.appendChild(pageElem);
+      }
+    }
+
+    themeSelect.addEventListener('change', renderApp);
+
+    selectAllBtn.addEventListener('click', () => {
+      const currentTheme = themeSelect.value;
+      selectionState[currentTheme] = new Set([...Array(27).keys()]);
+      renderApp();
+    });
+
+    deselectAllBtn.addEventListener('click', () => {
+      const currentTheme = themeSelect.value;
+      selectionState[currentTheme].clear();
+      renderApp();
+    });
+
+    printBtn.addEventListener('click', () => window.print());
+
+    window.onload = renderApp;
+  </script>
+</body>
+</html>
